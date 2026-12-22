@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Name": "Powertide",
+        "Description": "Rules that save power and speed up by themselves (preview)",
+        "Icon": "powertide"
+    },
+    "X-KDE-Keywords": "power,battery,rules,refresh rate,profile,saving",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 21
+}

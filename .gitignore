@@ -1,0 +1,9 @@
+target/
+build/
+pkg/
+*.deb
+sync.sh
+# copied from shared/ by build-deb.sh
+kcm/ui/ModePicker.qml
+kcm/ui/ShareBars.qml
+kcm/ui/Words.js
