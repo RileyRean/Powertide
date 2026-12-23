@@ -109,7 +109,7 @@ ColumnLayout {
                                 text: modelData.text
                                 tint: modelData.can ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                 opacity: modelData.can ? 1 : 0.6
-                                tip: modelData.can ? "" : "Not possible here. " + Words.why(modelData.what)
+                                tip: modelData.can ? "" : "Not possible here. " + Words.why(modelData.what, view.page.dev)
                             }
                         }
                     }

@@ -20,7 +20,7 @@ ColumnLayout {
             text: view.page.checkup === null ? "Checking…" : view.savings === 0 ? "Nothing stands out right now"
                 : view.savings === 1 ? "1 thing could save power" : view.savings + " things could save power"
         }
-        Quiet { text: (view.page.dev.vendor || "") + " " + (view.page.dev.model || "") + ". Powertide only looks and explains. You decide what to change." }
+        Quiet { text: "Powertide only looks and explains. You decide what to change." }
     }
 
     Repeater {

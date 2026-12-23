@@ -55,6 +55,8 @@ PC3.ItemDelegate {
             } else {
                 root.now = Words.parse(data["stdout"], root.now)
                 root.mode = root.now.mode || root.mode
+                // Something was plugged in or removed: read again what the device can do.
+                if (root.dev.signature !== undefined && root.now.signature !== root.dev.signature) connectSource(root.bin + " check --json")
             }
         }
     }
@@ -155,13 +157,13 @@ PC3.ItemDelegate {
 
                 Small {
                     visible: apps.shares.length > 0
-                    text: "Busiest on battery, by processor use, last 7 days"
+                    text: "Busiest" + (root.dev.power && root.dev.power.has_battery ? " on battery" : "") + ", by processor use, last 7 days"
                     Layout.topMargin: Kirigami.Units.smallSpacing
                 }
                 ShareBars {
                     id: apps
                     Layout.fillWidth: true
-                    shares: root.report ? root.report.battery.apps.slice(0, 3) : []
+                    shares: !root.report ? [] : (root.dev.power && root.dev.power.has_battery ? root.report.battery : root.report.plugged).apps.slice(0, 3)
                 }
             }
         }

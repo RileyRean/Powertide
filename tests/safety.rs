@@ -16,7 +16,8 @@ fn sources(dir: &str, ending: &str) -> Vec<(String, String)> {
 #[test]
 fn only_reading_programs_are_started() {
     let allowed = [r#"Command::new("date").arg("+%H %M")"#, "Command::new(cmd).args(args)",
-        r#"output("kscreen-doctor", &["-j"])"#, r#"output("busctl", &["--system", "get-property", name, path, name, "Profiles"])"#];
+        r#"output("kscreen-doctor", &["-j"])"#, r#"output("busctl", &["--system", "get-property", name, path, name, "Profiles"])"#,
+        r#"output("busctl", &["--user", "get-property", NAME, "#];
     for (file, text) in sources("src", ".rs") {
         for line in text.lines().filter(|l| l.contains("Command::new(") || (l.contains("output(\"") && !l.contains("fn "))) {
             assert!(allowed.iter().any(|a| line.contains(a)), "{file}: {line}");

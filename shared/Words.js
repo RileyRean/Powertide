@@ -7,34 +7,48 @@ function parse(text, fallback) {
     try { return text ? JSON.parse(text) : fallback } catch (e) { return fallback }
 }
 
-function rates(dev) {
-    let all = []
-    for (const s of dev.screens || []) for (const r of s.rates) if (all.indexOf(r) < 0) all.push(r)
-    return all.sort((a, b) => a - b)
-}
+// The screens that can change their rate.
+function switchable(dev) { return (dev.screens || []).filter(s => s.rates.length > 1) }
 
 // What this device can switch. Everything counts as possible until the device has been read.
 function can(dev, what) {
     if (dev.model === undefined) return true
-    return what === "profile" ? dev.profiles.length > 0 : what === "refresh" ? rates(dev).length > 1 : dev.brightness === true
+    return what === "profile" ? dev.profiles.length > 0 : what === "refresh" ? switchable(dev).length > 0 : dev.brightness === true
 }
-function why(what) {
-    return what === "profile" ? "Needs the power profile service, see Checkup"
-         : what === "refresh" ? "This screen has only one rate" : "No built-in screen brightness found"
+function why(what, dev) {
+    return what === "profile" ? "Power profiles don't work here, see Checkup"
+         : what === "refresh" ? ((dev.screens || []).length > 1 ? "Your screens have one rate each" : "This screen has only one rate")
+         : "No screen here can be dimmed"
+}
+
+// The rate a wish means on one screen. A number that the screen doesn't have becomes the next lower one.
+function rateOn(value, screen) {
+    if (value === "saver") return screen.saver_hz
+    if (value === "max") return screen.rates[screen.rates.length - 1]
+    const lower = screen.rates.filter(r => r <= Number(value))
+    return lower.length ? lower[lower.length - 1] : screen.rates[0]
 }
 
 function hz(value, dev) {
-    const all = rates(dev)
-    if (value === "max") return all.length ? all[all.length - 1] + " Hz" : "Highest rate"
-    if (value === "saver") return dev.saver_hz ? dev.saver_hz + " Hz" : "Battery-friendly rate"
-    return value === "normal" ? "Your usual rate" : value + " Hz"
+    if (value === "normal") return "Your usual rate"
+    const real = switchable(dev).map(s => rateOn(value, s)).filter((r, i, all) => all.indexOf(r) === i)
+    if (real.length === 1) return real[0] + " Hz"
+    return value === "max" ? "Highest rate" : value === "saver" ? "Battery-friendly rate" : value + " Hz or lower"
+}
+
+// The profile a wish means here. Not every device has all three, so the nearest calmer one is used.
+function profileOn(value, dev) {
+    const have = dev.profiles || []
+    if (!have.length || have.indexOf(value) >= 0) return value
+    const order = ["performance", "balanced", "power-saver"]
+    return order.slice(order.indexOf(value)).find(p => have.indexOf(p) >= 0) || have[0]
 }
 
 // The settings of a rule or decision in a few words each: [{what, text, can}].
 function pills(then, dev) {
     let out = []
     const add = (what, text) => out.push({what: what, text: text, can: can(dev, what)})
-    if (then.profile) add("profile", profiles[then.profile] || then.profile)
+    if (then.profile) { const p = profileOn(then.profile, dev); add("profile", profiles[p] || p) }
     if (then.refresh) add("refresh", hz(then.refresh, dev))
     if (then.brightness !== null && then.brightness !== undefined)
         add("brightness", Number(then.brightness) >= 100 ? "Any brightness" : "Brightness up to " + then.brightness + "%")
@@ -55,10 +69,13 @@ function sentence(now, dev) {
     if (now.power.on_ac === undefined || dev.model === undefined) return "Reading…"
     const d = values(now.decision)
     let out = []
-    if (d.profile && can(dev, "profile")) out.push("use " + profiles[d.profile])
-    if (d.refresh && d.refresh !== "normal" && can(dev, "refresh")) {
-        const goal = hz(d.refresh, dev)
-        if (!dev.screens.some(s => s.current_hz + " Hz" === goal)) out.push("run the screen at " + goal)
+    if (d.profile && can(dev, "profile")) out.push("use " + profiles[profileOn(d.profile, dev)])
+    if (d.refresh && d.refresh !== "normal") {
+        const named = dev.screens.length > 1
+        for (const s of switchable(dev)) {
+            const goal = rateOn(d.refresh, s)
+            if (s.current_hz !== goal) out.push("run " + (named ? s.label.replace("Built-in", "the built-in") : "the screen") + " at " + goal + " Hz")
+        }
     }
     if (d.brightness && can(dev, "brightness") && now.brightness > Number(d.brightness)) out.push("lower brightness to " + d.brightness + "%")
     return out.length ? "Would " + list(out) + "." : "Nothing would need to change right now."

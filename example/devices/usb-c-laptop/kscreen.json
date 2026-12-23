@@ -1,0 +1,1 @@
+{"outputs": [{"name": "DSI-1", "connected": true, "enabled": true, "currentModeId": "1", "modes": [{"id": "1", "refreshRate": 90, "size": {"width": 1200, "height": 1920}}, {"id": "2", "refreshRate": 60, "size": {"width": 1200, "height": 1920}}]}]}

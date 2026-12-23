@@ -18,7 +18,7 @@ install -Dm644 README.md pkg/usr/share/doc/powertide/README.md
 mkdir -p pkg/DEBIAN
 cat > pkg/DEBIAN/control <<CTL
 Package: powertide
-Version: 0.5.0
+Version: 0.6.0
 Architecture: amd64
 Maintainer: powertide project <noreply@localhost>
 Depends: libc6, libstdc++6, libqt6core6t64, libkf6coreaddons6, libkf6kcmutilscore6, libkf6kcmutilsquick6, qml6-module-org-kde-kirigami, qml6-module-org-kde-kcmutils, qml6-module-org-kde-plasma-plasma5support, powerdevil
@@ -33,4 +33,4 @@ Description: Power rules for Kubuntu, inside Power and Battery (preview, dry run
  Shows in the battery popup and System Settings what its rules would do.
  Changes no setting.
 CTL
-dpkg-deb --root-owner-group -Zxz --build pkg powertide_0.5.0_amd64.deb
+dpkg-deb --root-owner-group -Zxz --build pkg powertide_0.6.0_amd64.deb

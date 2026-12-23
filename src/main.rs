@@ -130,9 +130,9 @@ fn run(args: &[String]) -> Result<(), String> {
             if args.iter().any(|a| a == "--json") {
                 println!("{}", serde_json::to_string_pretty(&d).unwrap());
             } else {
-                println!("{} {}\n", d.vendor, d.model);
-                for [what, ok, detail] in &d.findings {
-                    println!("  [{}] {what}: {detail}", if ok == "yes" { "x" } else { " " });
+                println!("{} {} ({})\n", d.vendor, d.model, d.kind);
+                for f in &d.findings {
+                    println!("  [{}] {}: {}", match f.state.as_str() { "yes" => "x", "info" => "i", _ => " " }, f.title, f.detail);
                 }
                 println!("\nThis check only reads. No setting was changed.");
             }
@@ -161,7 +161,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let (p, f) = facts(&mut s);
             let cfg = load()?;
             let d = settle(&cfg, &f);
-            println!("{}", serde_json::json!({ "power": p, "brightness": device::brightness_now(), "decision": d, "mode": cfg.mode, "cpu": f.cpu.round() }));
+            println!("{}", serde_json::json!({ "power": p, "brightness": device::brightness_now(), "decision": d, "mode": cfg.mode, "cpu": f.cpu.round(), "signature": device::signature() }));
         }
         Some("checkup") => json(&checkup::run(&device::assess())),
         Some("report") => {

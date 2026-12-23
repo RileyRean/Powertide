@@ -49,6 +49,7 @@ ColumnLayout {
                 Quiet { text: "Preview only. Powertide shows what it would do and changes nothing yet." }
             }
             QQC2.CheckBox {
+                visible: view.page.hasBattery
                 text: "Go back to Auto when the charger is plugged in or removed"
                 checked: view.page.cfg.auto_return
                 onToggled: { view.page.change(c => c.auto_return = checked); checked = Qt.binding(() => view.page.cfg.auto_return) }
@@ -152,12 +153,14 @@ ColumnLayout {
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
             contentItem: ColumnLayout {
-                Kirigami.Heading { level: 3; text: "Battery and plugged in, last 7 days" }
+                Kirigami.Heading { level: 3; text: view.page.hasBattery ? "Battery and plugged in, last 7 days" : "Your use, last 7 days" }
                 Repeater {
                     model: {
                         const r = view.report
                         if (!r) return []
                         const n = (v, unit, digits) => v === null || v === undefined ? "No data" : v.toFixed(digits) + unit
+                        // A computer without a battery only has the plugged-in side.
+                        if (!view.page.hasBattery) return [["Time", Words.duration(r.plugged.hours)], ["Processor use", n(r.plugged.cpu, "%", 0)]]
                         return [
                             ["", "On battery", "Plugged in"],
                             ["Time", Words.duration(r.battery.hours), Words.duration(r.plugged.hours)],
@@ -184,7 +187,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Quiet { text: "Laptops measure power through the battery, so it is only known on battery."; font: Kirigami.Theme.smallFont }
+                Quiet { visible: view.page.hasBattery; text: "Laptops measure power through the battery, so it is only known on battery."; font: Kirigami.Theme.smallFont }
             }
         }
 
@@ -195,11 +198,11 @@ ColumnLayout {
             contentItem: ColumnLayout {
                 RowLayout {
                     Kirigami.Heading { level: 3; text: "Busiest apps"; Layout.fillWidth: true }
-                    QQC2.ComboBox { id: side; model: ["On battery", "Plugged in"]; Accessible.name: "Show apps" }
+                    QQC2.ComboBox { id: side; visible: view.page.hasBattery; model: ["On battery", "Plugged in"]; Accessible.name: "Show apps" }
                 }
                 ShareBars {
                     Layout.fillWidth: true
-                    shares: view.report ? (side.currentIndex === 0 ? view.report.battery : view.report.plugged).apps : []
+                    shares: view.report ? (view.page.hasBattery && side.currentIndex === 0 ? view.report.battery : view.report.plugged).apps : []
                 }
                 Quiet { text: "Share of processor use. The screen and Wi-Fi also use power but can't be split by app."; font: Kirigami.Theme.smallFont }
             }

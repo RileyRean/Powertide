@@ -88,14 +88,18 @@ Kirigami.Dialog {
             enabled: choice.can
             Accessible.name: choice.label
             Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+            function kept() {
+                const here = Words.pills({[choice.what]: choice.value}, editor.page.dev)[0].text
+                return choice.what === "profile" ? Words.profiles[choice.value] + ", here " + here : here
+            }
             // A value from the rule file that is not in the list is still shown and kept.
             readonly property var all: choice.value === null || choice.options.some(o => o[0] === choice.value) ? choice.options
-                : choice.options.concat([[choice.value, Words.pills({[choice.what]: choice.value}, editor.page.dev)[0].text]])
+                : choice.options.concat([[choice.value, kept()]])
             model: all.map(o => o[1])
             currentIndex: all.findIndex(o => o[0] === choice.value)
             onActivated: i => { const v = all[i][0]; editor.set(d => d.then[choice.what] = v) }
         }
-        QQC2.Label { visible: !choice.can; text: Words.why(choice.what); font: Kirigami.Theme.smallFont; opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        QQC2.Label { visible: !choice.can; text: Words.why(choice.what, editor.page.dev); font: Kirigami.Theme.smallFont; opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     }
 
     ColumnLayout {

@@ -14,6 +14,7 @@ It writes only in two folders of yours:
 ![Powertide in the Power and Battery popup](docs/popup.png)
 ![Overview page](docs/overview.png)
 ![Rules page](docs/rules.png)
+![This Device page](docs/this-device.png)
 
 The pictures show invented example data.
 
@@ -21,13 +22,24 @@ The pictures show invented example data.
 
 Build the package with `./build-deb.sh` first (the needed packages are listed at its top), then:
 
-    sudo apt install ./powertide_0.5.0_amd64.deb
+    sudo apt install ./powertide_0.6.0_amd64.deb
 
 Log out and in. Right-click the system tray > Configure System Tray > Entries. Set "Power and Battery" to
 "Never show (disabled)" and "Power and Battery with Powertide" to "Always show".
 Rules, usage and the checkup are in System Settings > Powertide.
 
 Remove with `sudo apt remove powertide`, then set "Power and Battery" back to "Shown when relevant".
+
+## Which devices
+Nothing about a particular model is built in. Powertide asks Linux and KDE what the device has: every screen and its
+refresh rates, brightness, power profiles, batteries, processor and graphics. It looks again when something is plugged in or removed.
+What a device lacks is left out or explained on the This Device page.
+
+- Tested: Kubuntu 26.04 with Plasma 6.6 in a test system, on invented devices (`example/devices`): gaming laptop with a second
+  monitor, laptop with two batteries, desktop, USB-C tablet, virtual machine.
+- Expected to work, not tested: other 64-bit Intel and AMD devices with Kubuntu 26.04.
+- Won't work: Kubuntu 24.04 and older (Plasma 5), and ARM devices with this package.
+- Newer Plasma versions may need an updated copy of the battery widget.
 
 ## Layout
 - `src/` Rust program: device (`device.rs`), rules (`rules.rs`), running programs (`scan.rs`), apps (`apps.rs`),
@@ -37,7 +49,7 @@ Remove with `sudo apt remove powertide`, then set "Power and Battery" back to "S
   It is a copy, so it needs refreshing for new Plasma versions.
 - `shared/` pieces used by both screens, `icons/` the app icon
 - `tests/` run with `cargo test`. `safety.rs` fails if code that could change a setting is added.
-- `example/` invented data for tests and pictures
+- `example/` invented devices and data for tests and pictures
 - `build-deb.sh` run on Kubuntu 26.04 to build the package
 
 It was first called kpower. Rules made with it are kept, and this package replaces it.

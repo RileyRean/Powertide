@@ -1,0 +1,7 @@
+s "Built-in Screen"
+i 7000
+i 10000
+
+s "Example 4K Monitor"
+i 60
+i 100
