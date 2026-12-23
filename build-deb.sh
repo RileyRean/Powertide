@@ -20,7 +20,8 @@ cat > pkg/DEBIAN/control <<CTL
 Package: powertide
 Version: 0.6.0
 Architecture: amd64
-Maintainer: powertide project <noreply@localhost>
+Maintainer: RileyRean <116844959+RileyRean@users.noreply.github.com>
+Homepage: https://github.com/RileyRean/Powertide
 Depends: libc6, libstdc++6, libqt6core6t64, libkf6coreaddons6, libkf6kcmutilscore6, libkf6kcmutilsquick6, qml6-module-org-kde-kirigami, qml6-module-org-kde-kcmutils, qml6-module-org-kde-plasma-plasma5support, powerdevil
 Recommends: systemsettings, libkscreen-bin
 Suggests: power-profiles-daemon | tuned-ppd

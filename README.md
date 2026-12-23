@@ -2,6 +2,8 @@
 
 Power automation for Kubuntu, inside the Power and Battery popup and System Settings.
 
+Created by [RileyRean](https://github.com/RileyRean). Built with Claude.
+
 **This is a preview.** It reads your laptop, records how the battery is used, and shows what its rules would do.
 It changes no power, screen or brightness setting. It needs no administrator rights and runs no background service.
 
@@ -55,4 +57,4 @@ What a device lacks is left out or explained on the This Device page.
 It was first called kpower. Rules made with it are kept, and this package replaces it.
 
 ## Licence
-GPL-3.0-or-later (`LICENSE`). The files in `battery/` that come from KDE keep their own licence headers (LGPL-2.0-or-later, see `LICENSES/`).
+Copyright (C) 2026 RileyRean. GPL-3.0-or-later (`LICENSE`). The files in `battery/` that come from KDE keep their own licence headers (LGPL-2.0-or-later, see `LICENSES/`).

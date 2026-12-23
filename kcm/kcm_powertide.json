@@ -2,7 +2,15 @@
     "KPlugin": {
         "Name": "Powertide",
         "Description": "Rules that save power and speed up by themselves (preview)",
-        "Icon": "powertide"
+        "Icon": "powertide",
+        "Authors": [
+            {
+                "Name": "RileyRean",
+                "Email": "116844959+RileyRean@users.noreply.github.com"
+            }
+        ],
+        "Website": "https://github.com/RileyRean/Powertide",
+        "License": "GPL-3.0-or-later"
     },
     "X-KDE-Keywords": "power,battery,rules,refresh rate,profile,saving",
     "X-KDE-System-Settings-Parent-Category": "system-administration",
