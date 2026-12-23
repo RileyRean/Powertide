@@ -7,9 +7,10 @@ import org.kde.kirigami as Kirigami
 ColumnLayout {
     id: view
     required property var page
-    spacing: Kirigami.Units.largeSpacing
+    readonly property Look look: Look {}
+    spacing: 12
 
-    component Quiet: QQC2.Label { opacity: 0.75; wrapMode: Text.WordWrap; textFormat: Text.PlainText; Layout.fillWidth: true }
+    component Quiet: QQC2.Label { color: view.look.muted; wrapMode: Text.WordWrap; textFormat: Text.PlainText; Layout.fillWidth: true }
 
     RowLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -20,10 +21,10 @@ ColumnLayout {
         }
         ColumnLayout {
             spacing: 0
-            Kirigami.Heading { level: 2; text: ((view.page.dev.vendor || "") + " " + (view.page.dev.model || "")).trim() || "Checking…"; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true }
+            Kirigami.Heading { level: 1; font.weight: Font.DemiBold; text: ((view.page.dev.vendor || "") + " " + (view.page.dev.model || "")).trim() || "Checking…"; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true }
             Quiet { text: "Read at " + view.page.checked.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + ". Powertide looks again by itself when a screen, charger or battery is added or removed." }
         }
-        QQC2.Button { text: "Look Again"; icon.name: "view-refresh"; onClicked: view.page.lookAgain() }
+        FlatButton { text: "Look Again"; icon.name: "view-refresh"; onClicked: view.page.lookAgain() }
     }
 
     Repeater {
@@ -38,8 +39,11 @@ ColumnLayout {
             readonly property var items: view.page.dev.findings.filter(f => f.state === modelData.state)
             visible: items.length > 0
             Layout.fillWidth: true
-            Kirigami.Heading { level: 3; text: group.modelData.title }
-            Kirigami.AbstractCard {
+            RowLayout {
+                spacing: 8
+                Kirigami.Heading { level: 3; text: group.modelData.title; font.weight: Font.DemiBold }
+            }
+            Panel {
                 Layout.fillWidth: true
                 contentItem: ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing

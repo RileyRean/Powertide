@@ -63,7 +63,7 @@ public:
     {
         static const QSet<QString> known{QStringLiteral("status"), QStringLiteral("check"), QStringLiteral("report"),
                                          QStringLiteral("checkup"), QStringLiteral("apps"), QStringLiteral("power"),
-                                         QStringLiteral("clear-history")};
+                                         QStringLiteral("clear-history"), QStringLiteral("version")};
         if (!known.contains(what) || m_asking.contains(what))
             return;
         m_asking.insert(what);
@@ -86,12 +86,72 @@ public:
         p->start(QStringLiteral(POWERTIDE_BIN), args);
     }
 
+    // Turns full control on or off at once. The answer comes with the next status.
+    Q_INVOKABLE void control(bool on)
+    {
+        finish(QStringLiteral(POWERTIDE_BIN), {QStringLiteral("control"), on ? QStringLiteral("on") : QStringLiteral("off")}, QStringLiteral("control"));
+    }
+
+    // Asks for a password in the system's own window, then turns the auto-cpufreq service off or on.
+    Q_INVOKABLE void autoCpufreq(bool on)
+    {
+        finish(QStringLiteral("/usr/bin/pkexec"), {QStringLiteral("/usr/lib/powertide/auto-cpufreq"), on ? QStringLiteral("on") : QStringLiteral("off")},
+               QStringLiteral("auto-cpufreq"));
+    }
+
+    // Asks the update source for a newer version. Needs no password.
+    Q_INVOKABLE void checkUpdate()
+    {
+        finish(QStringLiteral(POWERTIDE_BIN), {QStringLiteral("update-check")}, QStringLiteral("update-check"));
+    }
+
+    // These two ask for a password in the system's own window.
+    Q_INVOKABLE void installUpdate()
+    {
+        finish(QStringLiteral("/usr/bin/pkexec"), {QStringLiteral("/usr/lib/powertide/update"), QStringLiteral("install")}, QStringLiteral("update"));
+    }
+    Q_INVOKABLE void autoUpdate(bool on)
+    {
+        finish(QStringLiteral("/usr/bin/pkexec"), {QStringLiteral("/usr/lib/powertide/update"), on ? QStringLiteral("auto-on") : QStringLiteral("auto-off")},
+               QStringLiteral("update-auto"));
+    }
+
 Q_SIGNALS:
     void rulesChanged();
     void errorChanged();
     void answered(const QString &what, const QString &text);
 
+    void started(const QString &what);
+
+    // The result of a step that changes or checks something: an empty problem means it worked.
+    void finished(const QString &what, const QString &problem);
+
 private:
+    void finish(const QString &program, const QStringList &args, const QString &what)
+    {
+        if (m_asking.contains(what))
+            return;
+        m_asking.insert(what);
+        Q_EMIT started(what);
+        auto *p = new QProcess(this);
+        auto done = [this, p, what](const QString &problem) {
+            m_asking.remove(what);
+            Q_EMIT finished(what, problem);
+            p->deleteLater();
+        };
+        connect(p, &QProcess::finished, this, [p, done](int code, QProcess::ExitStatus status) {
+            const QString err = QString::fromUtf8(p->readAllStandardError()).trimmed();
+            // pkexec ends with 126 when the password window is closed. That is a choice, not a problem.
+            const bool fine = status == QProcess::NormalExit && (code == 0 || code == 126);
+            done(fine ? QString() : (err.isEmpty() ? QStringLiteral("That did not work.") : err));
+        });
+        connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart)
+                done(QStringLiteral("The program could not be started."));
+        });
+        p->start(program, args);
+    }
+
     QString run(const QStringList &args, const QByteArray &input = {})
     {
         // Only the installed program is started, never one found through PATH.

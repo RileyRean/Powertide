@@ -1,11 +1,18 @@
 //! Cases taken from what a real Dell laptop on Kubuntu 26.04 reports.
-use powertide::device::{edid_name, parse_dimmable, parse_profiles, parse_screens, saver_rate, Dimmable};
+use powertide::device::{edid_name, parse_active, parse_dimmable, parse_profiles, parse_screens, saver_rate, Dimmable};
 
 #[test]
 fn profiles_come_from_the_dbus_answer() {
     let text = r#"aa{sv} 2 2 "Profile" s "power-saver" "Driver" s "tuned" 2 "Profile" s "balanced" "Driver" s "tuned""#;
     assert_eq!(parse_profiles(text), ["power-saver", "balanced"]);
     assert!(parse_profiles("").is_empty());
+}
+
+#[test]
+fn active_profile_comes_from_the_dbus_answer() {
+    assert_eq!(parse_active("s \"power-saver\"\n").as_deref(), Some("power-saver"));
+    assert_eq!(parse_active("s \"\""), None);
+    assert_eq!(parse_active(""), None);
 }
 
 #[test]
@@ -57,3 +64,4 @@ fn monitor_name_is_read_from_edid() {
     assert_eq!(edid_name(&[0; 128]), None);
     assert_eq!(edid_name(&[1, 2, 3]), None);
 }
+

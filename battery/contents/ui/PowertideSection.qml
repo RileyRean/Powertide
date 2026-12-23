@@ -1,4 +1,4 @@
-// Powertide's part of the Power and Battery popup. Laid out like KDE's own rows around it.
+// Powertide's part of the Power and Battery popup: one card above KDE's own rows.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -19,11 +19,11 @@ PC3.ItemDelegate {
     property string problem: ""
     readonly property string bin: "/usr/bin/powertide"
 
-    background.visible: highlighted
-    highlighted: activeFocus
+    readonly property Look look: Look {}
+    background.visible: false
     hoverEnabled: false
     text: "Powertide"
-    Accessible.description: sentence.text
+    Accessible.description: root.problem || Words.hero(now).lead + " " + Words.hero(now).name + ". " + Words.headline(now, dev)
 
     Keys.onLeftPressed: modePicker.step(-1)
     Keys.onRightPressed: modePicker.step(1)
@@ -76,94 +76,124 @@ PC3.ItemDelegate {
 
     component Small: PC3.Label {
         font: Kirigami.Theme.smallFont
-        opacity: 0.75
+        color: root.look.muted
         textFormat: Text.PlainText
         elide: Text.ElideRight
     }
 
-    contentItem: RowLayout {
-        spacing: Kirigami.Units.gridUnit
+    // Live values, only those that this device reports.
+    readonly property var tiles: {
+        const p = now.power, screen = (dev.screens || [])[0], out = []
+        if (p.discharging === true && p.watts > 0) out.push(["In use now", p.watts.toFixed(1) + " W"])
+        if (now.profile) out.push(["Power profile", Words.profiles[now.profile] || now.profile])
+        if (screen && screen.current_hz > 0) out.push(["Refresh rate", screen.current_hz + " Hz"])
+        if (now.cpu !== undefined && out.length < 3) out.push(["Processor use", now.cpu + "%"])
+        return out
+    }
 
-        Kirigami.Icon {
-            source: "powertide-symbolic"
-            isMask: true
-            color: Kirigami.Theme.textColor
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-            Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+    contentItem: Panel {
+        id: card
+        padding: 0
+        topPadding: 0
+        bottomPadding: 14
+        leftPadding: 0
+        rightPadding: 0
+        background: Rectangle {
+            radius: 10
+            color: root.look.base
+            border.width: root.activeFocus ? 2 : 1
+            border.color: root.activeFocus ? root.look.text : root.look.edge
         }
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            RowLayout {
-                PC3.Label { text: root.text; Layout.fillWidth: true }
-                PC3.Label {
-                    visible: root.now.power.discharging === true && root.now.power.watts > 0
-                    text: visible ? "Using " + root.now.power.watts.toFixed(1) + " W" : ""
-                }
-            }
-
-            ModePicker {
-                id: modePicker
+            Hero {
+                small: true
+                topLeftRadius: 10
+                topRightRadius: 10
+                now: Words.hero(root.now)
+                trouble: root.problem !== "" || Words.trouble(root.now) !== ""
+                next: root.problem || Words.trouble(root.now) || (now.lead === "" ? "" : Words.headline(root.now, root.dev))
                 Layout.fillWidth: true
-                Layout.topMargin: Kirigami.Units.smallSpacing
-                Layout.bottomMargin: Kirigami.Units.smallSpacing
-                mode: root.mode
-                onPicked: m => root.pick(m)
-            }
-
-            PC3.Label {
-                id: sentence
-                text: root.problem || Words.sentence(root.now, root.dev)
-                color: root.problem ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                Layout.fillWidth: true
-            }
-            Small { text: "Preview only. Powertide changes nothing yet."; Layout.fillWidth: true }
-
-            RowLayout {
-                Layout.fillWidth: true
-                PC3.ToolButton {
-                    Layout.leftMargin: -leftPadding
-                    icon.name: root.more ? "arrow-up" : "arrow-down"
-                    text: root.more ? "Show less" : "Show more"
-                    onClicked: root.more = !root.more
-                }
-                Item { Layout.fillWidth: true }
-                PC3.ToolButton {
-                    icon.name: "configure"
-                    text: "Rules and Usage…"
-                    onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_powertide")
-                }
             }
 
             ColumnLayout {
-                visible: root.more
+                id: body
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                Layout.leftMargin: 14
+                Layout.rightMargin: 14
+                spacing: Kirigami.Units.largeSpacing
 
-                Repeater {
-                    model: Words.reasons(root.now, root.dev)
-                    RowLayout {
-                        id: reason
-                        required property var modelData
-                        PC3.Label { text: reason.modelData.name + ": " + reason.modelData.text; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Small { text: reason.modelData.because }
+                ModePicker {
+                    id: modePicker
+                    Layout.fillWidth: true
+                    mode: root.mode
+                    profile: root.now.profile || ""
+                    onPicked: m => root.pick(m)
+                }
+
+                RowLayout {
+                    visible: root.tiles.length > 0
+                    spacing: 6
+                    uniformCellSizes: true
+                    Repeater {
+                        model: root.tiles.length
+                        Tile {
+                            required property int index
+                            small: true
+                            label: root.tiles[index] ? root.tiles[index][0] : ""
+                            value: root.tiles[index] ? root.tiles[index][1] : ""
+                            Layout.fillWidth: true
+                        }
                     }
                 }
 
-                Small {
-                    visible: apps.shares.length > 0
-                    text: "Busiest" + (root.dev.power && root.dev.power.has_battery ? " on battery" : "") + ", by processor use, last 7 days"
-                    Layout.topMargin: Kirigami.Units.smallSpacing
+                FlatButton {
+                    visible: !!root.now.update
+                    icon.name: "system-software-update"
+                    text: "Powertide " + root.now.update + " is ready…"
+                    onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_powertide")
                 }
-                ShareBars {
-                    id: apps
+
+                RowLayout {
                     Layout.fillWidth: true
-                    shares: !root.report ? [] : (root.dev.power && root.dev.power.has_battery ? root.report.battery : root.report.plugged).apps.slice(0, 3)
+                    FlatButton {
+                        main: true
+                        text: "Powertide Settings…"
+                        onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_powertide")
+                    }
+                    Item { Layout.fillWidth: true }
+                    FlatButton {
+                        text: root.more ? "Show Less" : "Show More"
+                        onClicked: root.more = !root.more
+                    }
+                }
+
+                ColumnLayout {
+                    visible: root.more
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: Words.reasons(root.now, root.dev)
+                        RowLayout {
+                            id: reason
+                            required property var modelData
+                            PC3.Label { color: root.look.text; text: reason.modelData.name + ": " + reason.modelData.text; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Small { text: reason.modelData.because }
+                        }
+                    }
+
+                    Small {
+                        visible: apps.shares.length > 0
+                        text: "Busiest" + (root.dev.power && root.dev.power.has_battery ? " on battery" : "") + ", by processor use, last 7 days"
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                    }
+                    ShareBars {
+                        id: apps
+                        Layout.fillWidth: true
+                        shares: !root.report ? [] : (root.dev.power && root.dev.power.has_battery ? root.report.battery : root.report.plugged).apps.slice(0, 3)
+                    }
                 }
             }
         }

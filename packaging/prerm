@@ -1,0 +1,24 @@
+#!/bin/sh
+# Before the program goes, everyone who is logged in and uses full control gets their own settings back.
+set -e
+if [ "$1" = remove ]; then
+    for run in /run/user/*; do
+        uid=${run##*/}
+        user=$(id -nu "$uid" 2>/dev/null) || continue
+        home=$(getent passwd "$uid" | cut -d: -f6)
+        # KDE's own battery icon was switched off by hand for this one, so only the person can switch it back on.
+        if grep -qs 'org.powertide.battery' "$home/.config/plasma-org.kde.plasma.desktop-appletsrc"; then
+            runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="$run" DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus" \
+                timeout 5 notify-send -i battery -a Powertide "Bring back the battery icon" \
+                'Right-click the system tray > Configure System Tray > Entries, and set "Power and Battery" to "Shown when relevant".' 2>/dev/null || true
+        fi
+        [ -e "$home/.config/systemd/user/graphical-session.target.wants/powertide.service" ] || continue
+        # Started by the person's own service manager, which knows how to reach their screens.
+        runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="$run" DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus" \
+            timeout 30 systemd-run --user --wait --collect --quiet /usr/bin/powertide control off || true
+    done
+    echo 'To bring back KDE'"'"'s battery icon: Configure System Tray > Entries > Power and Battery > Shown when relevant.'
+    if [ -d /run/systemd/system ]; then systemctl disable --now powertide-update.timer 2>/dev/null || true; fi
+    # auto-cpufreq was only off for Powertide's sake.
+    if [ -e /var/lib/powertide/auto-cpufreq-off ]; then /usr/lib/powertide/auto-cpufreq on || true; fi
+fi

@@ -1,0 +1,12 @@
+[Unit]
+Description=See every hour whether it is time to look for a new Powertide
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=30min
+FixedRandomDelay=true
+Persistent=true
+Unit=powertide-auto-update.service
+
+[Install]
+WantedBy=timers.target

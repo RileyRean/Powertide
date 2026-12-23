@@ -1,0 +1,11 @@
+# Updates for Powertide, so that system updates never leave it behind. Powertide's own Updates page works without this file.
+# Set "Enabled: no" to stop looking for them.
+Enabled: yes
+Types: deb
+URIs: https://raw.githubusercontent.com/rileyrean/powertide/packages
+Suites: stable
+Components: main
+Architectures: amd64
+# Only this package is read from here, whatever else the source may list.
+Include: powertide
+Signed-By: /usr/share/keyrings/powertide.gpg

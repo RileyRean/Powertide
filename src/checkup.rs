@@ -11,10 +11,12 @@ pub struct Item {
     /// Where the person can change it themselves.
     pub how: String,
     pub command: String,
+    /// Something the settings page can do after asking for a password: "auto-cpufreq-off", "auto-cpufreq-on" or "".
+    pub action: String,
 }
 
 fn item(state: &'static str, title: &str, detail: String, how: &str) -> Item {
-    Item { state, title: title.into(), detail, how: how.into(), command: String::new() }
+    Item { state, title: title.into(), detail, how: how.into(), command: String::new(), action: String::new() }
 }
 
 pub fn run(d: &Device) -> Vec<Item> {
@@ -36,9 +38,19 @@ pub fn run(d: &Device) -> Vec<Item> {
         v.push(i);
     }
 
+    if d.auto_cpufreq {
+        v.push(item("tip", "auto-cpufreq also steers the processor",
+            "It sets the processor by itself and can override the power profile you choose.".into(),
+            "Turning it off lets power profiles decide, allows short speed boosts again and asks for your password. You can turn it back on here."));
+        v.last_mut().unwrap().action = "auto-cpufreq-off".into();
+    } else if r.join("var/lib/powertide/auto-cpufreq-off").exists() {
+        v.push(item("good", "auto-cpufreq is off", "You turned it off here, so it no longer overrides power profiles.".into(), ""));
+        v.last_mut().unwrap().action = "auto-cpufreq-on".into();
+    }
+
     for s in d.screens.iter().filter(|s| s.rates.len() > 1) {
         let (name, low) = (&s.label, s.saver_hz);
-        let how = "Change it in System Settings > Display & Monitor > Refresh rate.";
+        let how = "Dynamic Hz on the Screen page does this by itself while full control is on.";
         if s.current_hz <= low {
             v.push(item("good", &format!("{name}: battery-friendly rate"), format!("It runs at {} Hz.", s.current_hz), ""));
         } else if on_battery {

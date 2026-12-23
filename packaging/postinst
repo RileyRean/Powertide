@@ -1,0 +1,16 @@
+#!/bin/sh
+# The update source is copied once. After that it belongs to the person: a change or removal by hand is never undone.
+set -e
+source=/etc/apt/sources.list.d/powertide.sources
+kept=/var/lib/powertide/powertide.sources
+if [ "$1" = configure ] && [ ! -e "$source" ] && [ -e /usr/share/powertide/powertide.sources ]; then
+    # 0.8.0 had no source yet.
+    if [ -e "$kept" ]; then
+        mv "$kept" "$source"
+    elif [ -z "${2:-}" ] || dpkg --compare-versions "$2" le 0.8.0; then
+        install -Dm644 /usr/share/powertide/powertide.sources "$source"
+    fi
+fi
+# Whatever stopped an earlier update is over now, also when this one came with the system's updates.
+if [ "$1" = configure ]; then rm -f /var/lib/powertide/update-problem; fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi

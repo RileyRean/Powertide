@@ -9,50 +9,88 @@ ColumnLayout {
     required property var page
     readonly property var report: page.report
     readonly property bool enough: report !== null && report.battery.hours + report.plugged.hours >= 0.05
-    spacing: Kirigami.Units.largeSpacing
+    readonly property Look look: Look {}
+    spacing: 12
 
-    component Quiet: QQC2.Label { opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    component Quiet: QQC2.Label { color: view.look.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
-    // ---------- Now ----------
-    Kirigami.AbstractCard {
+    // Live values, only those that this device reports.
+    readonly property var tiles: {
+        const now = page.now, p = now.power, dev = page.dev, out = []
+        const add = (label, value, note) => out.push({label: label, value: value, note: note || ""})
+        if (p.on_ac === undefined) return out
+        add("Power", p.on_ac || !p.has_battery ? "Plugged in" : "On battery")
+        if (p.has_battery) {
+            add("Battery", p.percent + "%", dev.charge_limit_now && dev.charge_limit_now < 100 ? "Charges to " + dev.charge_limit_now + "%" : "")
+            add("In use now", p.discharging && p.watts > 0 ? p.watts.toFixed(1) + " W" : "Unknown", p.discharging && p.watts > 0 ? "" : "Only known on battery")
+            if (report && report.full_hours) add("Full charge lasts", Words.duration(report.full_hours), "At your average use")
+        }
+        if (now.profile) add("Power profile", Words.profiles[now.profile] || now.profile)
+        if (now.cpu !== undefined) add("Processor use", now.cpu + "%")
+        const screen = (dev.screens || [])[0]
+        if (screen && screen.current_hz > 0) add("Refresh rate", screen.current_hz + " Hz", dev.screens.length > 1 ? screen.label : "")
+        if (now.brightness !== null && now.brightness !== undefined) add("Brightness", now.brightness + "%")
+        return out
+    }
+
+    // ---------- Mode ----------
+    Hero {
+        Layout.fillWidth: true
+        now: Words.hero(view.page.now)
+        trouble: Words.trouble(view.page.now) !== ""
+        next: now.lead === "" ? "" : Words.trouble(view.page.now) || Words.headline(view.page.now, view.page.dev)
+        ModePicker {
+            Layout.topMargin: 14
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 25
+            ring: look.onMode
+            mode: view.page.cfg.mode
+            profile: view.page.now.profile || ""
+            onPicked: m => view.page.change(c => c.mode = m)
+        }
+    }
+    Panel {
         Layout.fillWidth: true
         contentItem: ColumnLayout {
-            spacing: Kirigami.Units.largeSpacing
-            RowLayout {
-                spacing: Kirigami.Units.largeSpacing
-                Kirigami.Icon { source: "powertide"; implicitWidth: Kirigami.Units.iconSizes.large; implicitHeight: implicitWidth }
-                ColumnLayout {
-                    spacing: 0
-                    Kirigami.Heading { level: 2; text: Words.source(view.page.now.power) }
-                    Quiet {
-                        text: view.report && view.report.full_hours
-                            ? "A full charge lasts about " + Words.duration(view.report.full_hours) + " at your average use."
-                            : "Use your laptop on battery for a while to see how long a full charge lasts."
-                        visible: view.page.hasBattery
-                    }
-                }
-                ColumnLayout {
-                    visible: view.page.now.power.discharging === true && view.page.now.power.watts > 0
-                    spacing: 0
-                    Kirigami.Heading { level: 1; text: parent.visible ? view.page.now.power.watts.toFixed(1) + " W" : ""; Layout.alignment: Qt.AlignRight }
-                    QQC2.Label { text: "in use now"; font: Kirigami.Theme.smallFont; opacity: 0.75; Layout.alignment: Qt.AlignRight }
-                }
-            }
-            ModePicker {
-                Layout.fillWidth: true
-                mode: view.page.cfg.mode
-                onPicked: m => view.page.change(c => c.mode = m)
-            }
-            ColumnLayout {
-                spacing: 0
-                QQC2.Label { text: Words.sentence(view.page.now, view.page.dev); font.weight: Font.DemiBold; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Quiet { text: "Preview only. Powertide shows what it would do and changes nothing yet." }
-            }
-            QQC2.CheckBox {
+            spacing: 12
+            ControlSwitch { page: view.page; Layout.fillWidth: true }
+            Rectangle { visible: back.visible; implicitHeight: 1; Layout.fillWidth: true; color: view.look.edge }
+            Toggle {
+                id: back
                 visible: view.page.hasBattery
-                text: "Go back to Auto when the charger is plugged in or removed"
+                text: "Return to Auto when you plug in or unplug"
                 checked: view.page.cfg.auto_return
                 onToggled: { view.page.change(c => c.auto_return = checked); checked = Qt.binding(() => view.page.cfg.auto_return) }
+            }
+        }
+    }
+
+    // ---------- Live values ----------
+    Panel {
+        visible: view.tiles.length > 0
+        Layout.fillWidth: true
+        contentItem: GridLayout {
+            id: strip
+            // As many as fit, but no nearly empty last row.
+            columns: {
+                const fit = Math.max(2, Math.min(4, Math.floor(view.width / (Kirigami.Units.gridUnit * 7.8)))), n = view.tiles.length
+                return fit === 3 && n % 3 && n % 2 === 0 ? 2 : fit === 4 && n % 4 === 1 ? 3 : fit
+            }
+            columnSpacing: 0
+            rowSpacing: 18
+            uniformCellWidths: true
+            Repeater {
+                model: view.tiles.length
+                Tile {
+                    required property int index
+                    readonly property var item: view.tiles[index] || {label: "", value: "", note: ""}
+                    first: index % strip.columns === 0
+                    label: item.label
+                    value: item.value
+                    note: item.note
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
             }
         }
     }
@@ -67,7 +105,7 @@ ColumnLayout {
     }
 
     // ---------- Last 24 hours ----------
-    Kirigami.AbstractCard {
+    Panel {
         visible: view.enough && view.page.hasBattery
         Layout.fillWidth: true
         contentItem: ColumnLayout {
@@ -81,8 +119,8 @@ ColumnLayout {
             }
             Item {
                 id: chart
-                readonly property color battery: Kirigami.Theme.highlightColor
-                readonly property color plugged: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+                readonly property color battery: view.look.dark ? "#f0f1f3" : "#3a4049"
+                readonly property color plugged: view.look.dark ? "#6b7380" : "#a9b0bb"
                 readonly property var slots: view.report ? view.report.day : []
                 readonly property real gutter: Kirigami.Units.gridUnit * 2.2
                 readonly property real plot: height - Kirigami.Units.gridUnit
@@ -148,7 +186,7 @@ ColumnLayout {
         columnSpacing: Kirigami.Units.largeSpacing
         rowSpacing: Kirigami.Units.largeSpacing
 
-        Kirigami.AbstractCard {
+        Panel {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
@@ -191,14 +229,14 @@ ColumnLayout {
             }
         }
 
-        Kirigami.AbstractCard {
+        Panel {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
             contentItem: ColumnLayout {
                 RowLayout {
                     Kirigami.Heading { level: 3; text: "Busiest apps"; Layout.fillWidth: true }
-                    QQC2.ComboBox { id: side; visible: view.page.hasBattery; model: ["On battery", "Plugged in"]; Accessible.name: "Show apps" }
+                    Picker { id: side; visible: view.page.hasBattery; model: ["On battery", "Plugged in"]; Accessible.name: "Show apps" }
                 }
                 ShareBars {
                     Layout.fillWidth: true
@@ -210,18 +248,20 @@ ColumnLayout {
     }
 
     // ---------- What would have happened ----------
-    Kirigami.AbstractCard {
+    Panel {
         visible: view.enough && view.report.events.length > 0
         Layout.fillWidth: true
         contentItem: ColumnLayout {
-            Kirigami.Heading { level: 3; text: "What Powertide would have done" }
+            Kirigami.Heading { level: 3; text: "What your rules chose" }
             Repeater {
                 model: view.report ? view.report.events : []
-                RowLayout {
+                GridLayout {
                     id: event
+                    readonly property bool tight: view.width < Kirigami.Units.gridUnit * 29
+                    columns: tight ? 3 : 4
                     required property var modelData
                     readonly property var pills: Words.pills(Words.values(modelData.would), view.page.dev).filter(p => p.can)
-                    spacing: Kirigami.Units.largeSpacing
+                    columnSpacing: Kirigami.Units.largeSpacing
                     QQC2.Label { text: new Date(event.modelData.t * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat); opacity: 0.75; Layout.preferredWidth: Kirigami.Units.gridUnit * 4 }
                     Kirigami.Icon { source: event.modelData.ac ? "battery-full-charging" : "battery-060"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
                     QQC2.Label {
@@ -229,8 +269,10 @@ ColumnLayout {
                             : ((event.modelData.would.refresh || event.modelData.would.profile || {}).because || "Rules changed")
                         elide: Text.ElideRight
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                        Layout.fillWidth: event.tight
                     }
                     Flow {
+                        Layout.columnSpan: event.tight ? 3 : 1
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
                         Repeater { model: event.pills; Pill { required property var modelData; text: modelData.text } }
@@ -240,15 +282,15 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    Flow {
         Layout.fillWidth: true
-        QQC2.CheckBox {
+        spacing: 12
+        Toggle {
             text: "Keep usage history on this computer for 14 days"
             checked: view.page.cfg.history
             onToggled: { view.page.change(c => c.history = checked); checked = Qt.binding(() => view.page.cfg.history) }
         }
-        Item { Layout.fillWidth: true }
-        QQC2.Button { visible: view.enough; text: "Clear History…"; icon.name: "edit-clear-history"; onClicked: clear.open() }
+        FlatButton { visible: view.enough; text: "Clear History…"; icon.name: "edit-clear-history"; onClicked: clear.open() }
     }
 
     Kirigami.PromptDialog {

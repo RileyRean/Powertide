@@ -7,3 +7,8 @@ sync.sh
 kcm/ui/ModePicker.qml
 kcm/ui/ShareBars.qml
 kcm/ui/Words.js
+kcm/ui/Look.qml
+kcm/ui/Panel.qml
+kcm/ui/Tile.qml
+kcm/ui/FlatButton.qml
+kcm/ui/Hero.qml

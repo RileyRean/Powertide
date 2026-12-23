@@ -69,7 +69,7 @@ function sentence(now, dev) {
     if (now.power.on_ac === undefined || dev.model === undefined) return "Reading…"
     const d = values(now.decision)
     let out = []
-    if (d.profile && can(dev, "profile")) out.push("use " + profiles[profileOn(d.profile, dev)])
+    if (d.profile && can(dev, "profile") && profileOn(d.profile, dev) !== now.profile) out.push("use " + profiles[profileOn(d.profile, dev)])
     if (d.refresh && d.refresh !== "normal") {
         const named = dev.screens.length > 1
         for (const s of switchable(dev)) {
@@ -79,6 +79,32 @@ function sentence(now, dev) {
     }
     if (d.brightness && can(dev, "brightness") && now.brightness > Number(d.brightness)) out.push("lower brightness to " + d.brightness + "%")
     return out.length ? "Would " + list(out) + "." : "Nothing would need to change right now."
+}
+
+// The popup's and settings page's main line: what is in effect, or what would be.
+function headline(now, dev) {
+    if (!now.control || !now.control.on) return sentence(now, dev)
+    if (!now.control.running) return "Full control stopped after a problem. Your earlier settings are back. Turn it off and on to try again."
+    const names = {profile: "power profile", rate: "refresh rate", brightness: "brightness"}
+    const own = (now.control.changed || []).map(k => names[k.split(":")[0]]).filter((n, i, a) => a.indexOf(n) === i)
+    if (own.length) return "In control, except for the " + list(own) + ", which was changed outside your rules. It stays that way until your rules want something else."
+    const parts = pills(values(now.decision), dev).filter(p => p.can).map(p => p.what === "brightness" ? p.text.toLowerCase() : p.what === "refresh" && p.text === "Your usual rate" ? "your usual rate" : p.text)
+    return parts.length ? "In control: " + list(parts) + "." : "In control. Nothing needs to change right now."
+}
+// The mode that counts now, for the big coloured card: its profile, name and reason. In the preview nothing is applied, and the
+// first line says so.
+function hero(now) {
+    const d = now.decision.profile, on = (now.control || {}).on === true, byHand = now.mode && now.mode !== "auto"
+    if (now.power.on_ac === undefined) return {profile: "", lead: "", name: "Reading…", why: ""}
+    const lead = byHand ? (on ? "Picked by hand" : "Preview: you picked") : on ? "Chosen by Auto" : "Preview: Auto would choose"
+    if (!d) return {profile: "", lead: lead, name: "No mode", why: "No rule sets a power profile right now."}
+    const why = byHand ? "" : d.because === "Otherwise" ? "No other rule applies." : "Because of your rule \"" + d.because + "\"."
+    return {profile: d.value, lead: lead, name: ({"power-saver": "Silent", "balanced": "Balanced", "performance": "Turbo"})[d.value] || d.value, why: why}
+}
+function trouble(now) {
+    const names = {profile: "the power profile", rate: "the refresh rate", brightness: "the brightness"}
+    const all = ((now.control || {}).failed || []).map(k => names[k.split(":")[0]]).filter((n, i, a) => a.indexOf(n) === i)
+    return all.length ? "Could not change " + list(all) + "." : ""
 }
 
 // Which rule or mode decides each setting: [{name, text, because}].

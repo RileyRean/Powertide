@@ -83,10 +83,12 @@ pub fn usage(last: Option<&Last>, now: u64, ac: bool) -> (Last, f64, BTreeMap<St
     (new, cpu.clamp(0.0, 100.0), per_app)
 }
 
+/// App names are private, so other accounts on this computer can't open the folder.
+pub fn make_folder() -> std::io::Result<()> { fs::DirBuilder::new().recursive(true).mode(0o700).create(folder()) }
+
 pub fn write(sample: Option<&Sample>, last: &Last) -> std::io::Result<()> {
     let dir = folder();
-    // App names are private, so other accounts on this computer can't open the folder.
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+    make_folder()?;
     let tmp = dir.join("last.tmp");
     fs::write(&tmp, serde_json::to_string(last)?)?;
     fs::rename(tmp, dir.join("last.json"))?;

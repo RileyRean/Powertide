@@ -56,6 +56,18 @@ fn a_laptop_that_charges_by_usb_c_knows_it_is_plugged_in() {
     assert_eq!(d["screens"][0]["internal"], true);
 }
 
+#[test]
+fn a_charging_battery_means_plugged_in() {
+    let root = std::env::temp_dir().join(format!("powertide-charging-{}", std::process::id()));
+    for (file, text) in [("AC/type", "Mains"), ("AC/online", "0"), ("BAT0/type", "Battery"), ("BAT0/status", "Charging"), ("BAT0/capacity", "50")] {
+        let f = root.join("sys/class/power_supply").join(file);
+        fs::create_dir_all(f.parent().unwrap()).unwrap();
+        fs::write(f, text).unwrap();
+    }
+    assert_eq!(ask(&root, &["power"])["on_ac"], true);
+    fs::remove_dir_all(root).unwrap();
+}
+
 fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for e in fs::read_dir(from).unwrap().flatten() {

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>Powertide</vendor>
+  <action id="org.powertide.auto-cpufreq">
+    <description>Turn auto-cpufreq off or on</description>
+    <message>Powertide needs your password to turn the auto-cpufreq service off or on.</message>
+    <icon_name>powertide</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/powertide/auto-cpufreq</annotate>
+  </action>
+  <action id="org.powertide.update">
+    <description>Install Powertide updates</description>
+    <message>Powertide needs your password to install its update or to change automatic updates.</message>
+    <icon_name>powertide</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/powertide/update</annotate>
+  </action>
+</policyconfig>

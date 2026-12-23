@@ -9,25 +9,28 @@ ColumnLayout {
     required property var page
     readonly property var items: page.checkup || []
     readonly property int savings: items.filter(i => i.state === "save").length
-    spacing: Kirigami.Units.largeSpacing
+    readonly property Look look: Look {}
+    spacing: 12
 
-    component Quiet: QQC2.Label { opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    component Quiet: QQC2.Label { color: view.look.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
     ColumnLayout {
         spacing: 0
         Kirigami.Heading {
-            level: 2
+            level: 1
+            font.weight: Font.DemiBold
             text: view.page.checkup === null ? "Checking…" : view.savings === 0 ? "Nothing stands out right now"
                 : view.savings === 1 ? "1 thing could save power" : view.savings + " things could save power"
         }
-        Quiet { text: "Powertide only looks and explains. You decide what to change." }
+        Quiet { text: "This page only looks and explains. You decide what to change." }
     }
 
     Repeater {
         model: view.items
-        Kirigami.AbstractCard {
+        Panel {
             id: card
             required property var modelData
+            readonly property color tint: ({good: view.look.good, save: view.look.warn, tip: view.look.muted})[modelData.state]
             Layout.fillWidth: true
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing
@@ -40,19 +43,25 @@ ColumnLayout {
                 ColumnLayout {
                     spacing: 0
                     RowLayout {
-                        Kirigami.Heading { level: 4; text: card.modelData.title }
+                        Kirigami.Heading { level: 4; text: card.modelData.title; wrapMode: Text.WordWrap; Layout.fillWidth: true; Layout.maximumWidth: implicitWidth + 1 }
                         Pill {
                             text: ({good: "Good", save: "Could save power", tip: "Good to know"})[card.modelData.state]
-                            tint: ({good: Kirigami.Theme.positiveTextColor, save: Kirigami.Theme.neutralTextColor, tip: Kirigami.Theme.textColor})[card.modelData.state]
+                            tint: card.tint
                         }
                     }
                     Quiet { text: card.modelData.detail }
                     Quiet { visible: text !== ""; text: card.modelData.how }
+                    FlatButton {
+                        visible: card.modelData.action !== ""
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        text: card.modelData.action === "auto-cpufreq-on" ? "Turn auto-cpufreq Back On…" : "Turn auto-cpufreq Off…"
+                        onClicked: kcm.autoCpufreq(card.modelData.action === "auto-cpufreq-on")
+                    }
                     RowLayout {
                         visible: card.modelData.command !== ""
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         Kirigami.SelectableLabel { text: card.modelData.command; font.family: "monospace" }
-                        QQC2.Button {
+                        FlatButton {
                             text: copied.running ? "Copied" : "Copy"
                             icon.name: "edit-copy"
                             onClicked: { clip.text = card.modelData.command; clip.selectAll(); clip.copy(); copied.start() }
@@ -66,7 +75,7 @@ ColumnLayout {
     }
 
     // ---------- Measure a change ----------
-    Kirigami.AbstractCard {
+    Panel {
         id: measure
         visible: view.page.hasBattery
         Layout.fillWidth: true
@@ -131,7 +140,7 @@ ColumnLayout {
                 }
             }
             RowLayout {
-                QQC2.Button {
+                FlatButton {
                     text: tick.running ? "Stop" : measure.before === 0 ? "Measure" : measure.after === 0 ? "Measure Again" : "Start Over"
                     enabled: measure.onBattery || measure.after > 0
                     onClicked: {

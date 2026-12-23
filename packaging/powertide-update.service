@@ -1,0 +1,10 @@
+[Unit]
+Description=Install a newer Powertide
+Documentation=file:/usr/share/doc/powertide/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/powertide/update run
+# apt and the package's own scripts must be able to finish.
+KillMode=process
+TimeoutStartSec=30min

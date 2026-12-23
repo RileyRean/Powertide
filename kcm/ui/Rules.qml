@@ -11,17 +11,18 @@ ColumnLayout {
     readonly property var rules: page.cfg.rules
     readonly property bool pinned: rules.length > 0 && RuleWords.isOtherwise(rules[rules.length - 1])
     readonly property int movable: rules.length - (pinned ? 1 : 0)
-    spacing: Kirigami.Units.largeSpacing
+    readonly property Look look: Look {}
+    spacing: 12
 
     function move(from, to) { page.change(c => c.rules.splice(to, 0, c.rules.splice(from, 1)[0])) }
 
     RowLayout {
         ColumnLayout {
             spacing: 0
-            Kirigami.Heading { level: 2; text: "Rules for Auto" }
-            QQC2.Label { text: "Read from top to bottom. The first rule that fits decides."; opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Kirigami.Heading { level: 1; text: "Rules"; font.weight: Font.DemiBold }
+            QQC2.Label { text: "Auto reads these from top to bottom. For each setting, the first rule that fits decides. The Screen page picks the Hz unless a rule does."; color: view.look.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         }
-        QQC2.Button {
+        FlatButton {
             text: "Add Rule"
             icon.name: "list-add"
             enabled: kcm.rules !== ""
@@ -51,7 +52,7 @@ ColumnLayout {
 
     Repeater {
         model: view.rules
-        Kirigami.AbstractCard {
+        Panel {
             id: card
             required property var modelData
             required property int index
@@ -60,6 +61,7 @@ ColumnLayout {
             readonly property bool beats: RuleWords.beatsSaving(view.rules, index)
             readonly property var first: modelData.when[0] || {kind: "", value: ""}
             Layout.fillWidth: true
+            lit: inCharge
 
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing
@@ -93,12 +95,14 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
                     opacity: card.modelData.enabled ? 1 : 0.6
-                    RowLayout {
-                        Kirigami.Heading { level: 4; text: card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true; Layout.maximumWidth: implicitWidth + 1 }
-                        Pill { visible: card.inCharge; text: "In charge now"; tint: Kirigami.Theme.positiveTextColor; tip: "This rule decides at least one setting right now." }
-                        Pill { visible: card.beats; text: "Also on battery"; tint: Kirigami.Theme.neutralTextColor; tip: "This rule is above battery saving, so it wins on battery too. Move it down to let saving win." }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing * 2
+                        Kirigami.Heading { level: 4; text: card.modelData.name; textFormat: Text.PlainText; wrapMode: Text.WordWrap; width: Math.min(implicitWidth + 1, parent.width) }
+                        Pill { visible: card.inCharge; text: "In charge now"; tint: view.look.good; tip: "This rule decides at least one setting right now." }
+                        Pill { visible: card.beats; text: "Also on battery"; tint: view.look.warn; tip: "This rule is above battery saving, so it wins on battery too. Move it down to let saving win." }
                     }
-                    QQC2.Label { visible: text !== card.modelData.name; text: RuleWords.when(card.modelData, view.page.apps); textFormat: Text.PlainText; opacity: 0.75; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    QQC2.Label { visible: text !== card.modelData.name; text: RuleWords.when(card.modelData, view.page.apps); textFormat: Text.PlainText; color: view.look.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Flow {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
@@ -107,14 +111,14 @@ ColumnLayout {
                             Pill {
                                 required property var modelData
                                 text: modelData.text
-                                tint: modelData.can ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                tint: view.look.muted
                                 opacity: modelData.can ? 1 : 0.6
                                 tip: modelData.can ? "" : "Not possible here. " + Words.why(modelData.what, view.page.dev)
                             }
                         }
                     }
                 }
-                QQC2.Switch {
+                Toggle {
                     checked: card.modelData.enabled
                     Accessible.name: "Use the rule " + card.modelData.name
                     onToggled: view.page.change(c => c.rules[card.index].enabled = checked)

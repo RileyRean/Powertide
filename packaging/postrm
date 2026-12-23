@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+source=/etc/apt/sources.list.d/powertide.sources
+# The source goes with its key, or every later update check would complain. It is kept aside in case Powertide comes back.
+if [ "$1" = remove ] && [ -e "$source" ]; then mkdir -p /var/lib/powertide; mv "$source" /var/lib/powertide/powertide.sources; fi
+if [ "$1" = purge ]; then rm -f "$source"; rm -rf /var/lib/powertide; fi

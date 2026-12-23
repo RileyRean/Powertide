@@ -5,7 +5,7 @@
 // value: what a new condition starts with. unit: shown behind a number.
 var kinds = [
     {kind: "app_running", label: "An app is open", value: "", icon: "applications-all"},
-    {kind: "game_running", label: "A game is running", icon: "applications-games"},
+    {kind: "game_running", label: "A Steam game is running", icon: "applications-games"},
     {kind: "heavy_app", label: "A heavy app is running", icon: "applications-engineering"},
     {kind: "installer_working", label: "Something is being installed", icon: "system-software-install"},
     {kind: "cpu_above", label: "Processor use is above", value: "35", unit: "%", icon: "cpu"},

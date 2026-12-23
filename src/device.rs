@@ -53,10 +53,12 @@ pub fn power() -> Power {
         }
     }
     // Some laptops have two batteries. They count as one, weighted by their size.
-    let (mut level, mut size, mut watts) = (0.0, 0.0, 0.0);
+    let (mut level, mut size, mut watts, mut charging) = (0.0, 0.0, 0.0, false);
     for d in batteries() {
         p.has_battery = true;
-        p.discharging |= read(&d.join("status")).as_deref() == Some("Discharging");
+        let status = read(&d.join("status"));
+        p.discharging |= status.as_deref() == Some("Discharging");
+        charging |= status.as_deref() == Some("Charging");
         if let Some(percent) = number(&d, "capacity") {
             let wh = capacity(&d).0.unwrap_or(1.0);
             level += percent.clamp(0.0, 100.0) * wh;
@@ -70,7 +72,8 @@ pub fn power() -> Power {
     p.percent = (size > 0.0).then(|| (level / size).round() as u8);
     p.watts = Some(watts).filter(|w| *w > 0.0);
     // USB-C port entries only count when the machine reports no mains supply of its own.
-    p.on_ac = mains.or(usb).unwrap_or(!p.discharging);
+    // A battery that fills up is plugged in, even when the mains entry says otherwise, as on some USB-C laptops.
+    p.on_ac = charging || mains.or(usb).unwrap_or(!p.discharging);
     p
 }
 
@@ -87,6 +90,27 @@ pub struct Screen {
     pub rates: Vec<u32>,
     /// The rate "saver" stands for on this screen.
     pub saver_hz: u32,
+    /// Adaptive sync as KDE has it: "never", "always", "automatic", or empty when the screen can't do it.
+    pub adaptive: String,
+}
+
+impl Screen {
+    /// The rate a rule means on this screen. A number that it doesn't have becomes the next lower one.
+    pub fn rate_for(&self, wish: &str) -> Option<u32> {
+        match wish {
+            "saver" => Some(self.saver_hz),
+            "max" => self.rates.last().copied(),
+            n => { let n = n.parse().ok()?; self.rates.iter().rev().find(|r| **r <= n).or(self.rates.first()).copied() }
+        }
+    }
+}
+
+/// One mode of a screen at the size it shows now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mode { pub screen: String, pub id: String, pub millihertz: i64, pub current: bool }
+
+impl Mode {
+    pub fn hz(&self) -> u32 { (self.millihertz as f64 / 1000.0).round() as u32 }
 }
 
 /// Built-in panels use these connector types on every brand.
@@ -147,15 +171,32 @@ pub fn parse_dimmable(text: &str) -> Option<Dimmable> {
     (max > 0.0).then(|| Dimmable { label, percent: (100.0 * now / max).round() as u8 })
 }
 
+/// A screen that KDE can dim, with its own brightness scale.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Display { pub id: String, pub now: i64, pub max: i64 }
+
 fn dimmable() -> Vec<Dimmable> {
-    const NAME: &str = "org.kde.ScreenBrightness";
     if std::env::var_os("POWERTIDE_ROOT").is_some() {
         return read(&root().join("screenbrightness.txt")).unwrap_or_default().split("\n\n").filter_map(parse_dimmable).collect();
     }
+    ask_displays().iter().filter_map(|(_, text)| parse_dimmable(text)).collect()
+}
+
+pub fn displays() -> Vec<Display> {
+    ask_displays().into_iter().filter_map(|(id, text)| {
+        let mut values = text.lines().skip(1).map(|l| l.strip_prefix("i ")?.parse::<i64>().ok());
+        let (now, max) = (values.next()??, values.next()??);
+        (max > 0).then_some(Display { id, now, max })
+    }).collect()
+}
+
+/// KDE's name for each screen it can dim, and its label, brightness and highest brightness.
+fn ask_displays() -> Vec<(String, String)> {
+    const NAME: &str = "org.kde.ScreenBrightness";
     let Some(names) = output("busctl", &["--user", "get-property", NAME, "/org/kde/ScreenBrightness", NAME, "DisplaysDBusNames"]) else { return vec![] };
     names.split('"').skip(1).step_by(2).filter(|n| n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')).filter_map(|n| {
         let path = format!("/org/kde/ScreenBrightness/{n}");
-        parse_dimmable(&output("busctl", &["--user", "get-property", NAME, &path, "org.kde.ScreenBrightness.Display", "Label", "Brightness", "MaxBrightness"])?)
+        Some((n.to_string(), output("busctl", &["--user", "get-property", NAME, &path, "org.kde.ScreenBrightness.Display", "Label", "Brightness", "MaxBrightness"])?))
     }).collect()
 }
 
@@ -179,9 +220,11 @@ fn capacity(dir: &Path) -> (Option<f64>, Option<f64>) {
 }
 
 /// Parses `kscreen-doctor -j`. Only rates at the current resolution are offered.
-pub fn parse_screens(json: &str) -> Vec<Screen> {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else { return vec![] };
-    let mut out = vec![];
+pub fn parse_screens(json: &str) -> Vec<Screen> { parse_modes(json).0 }
+
+pub fn parse_modes(json: &str) -> (Vec<Screen>, Vec<Mode>) {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else { return Default::default() };
+    let (mut out, mut all) = (vec![], vec![]);
     for o in v["outputs"].as_array().into_iter().flatten() {
         if o["connected"].as_bool() == Some(false) || o["enabled"].as_bool() == Some(false) {
             continue;
@@ -194,12 +237,16 @@ pub fn parse_screens(json: &str) -> Vec<Screen> {
         rates.sort_unstable();
         rates.dedup();
         let name = o["name"].as_str().unwrap_or("screen").to_string();
+        all.extend(modes.iter().filter(|m| m["size"] == cur["size"] && hz(m) > 0).map(|m| Mode {
+            screen: name.clone(), id: id(&m["id"]), millihertz: (m["refreshRate"].as_f64().unwrap_or(0.0) * 1000.0).round() as i64,
+            current: id(&m["id"]) == id(&cur["id"]),
+        }));
         let size = format!("{} × {}", cur["size"]["width"], cur["size"]["height"]);
         out.push(Screen {
-            label: screen_label(&name), internal: is_internal(&name), size, current_hz: hz(cur), saver_hz: saver_rate(&rates), name, rates,
+            label: screen_label(&name), internal: is_internal(&name), size, adaptive: match o["vrrPolicy"].as_u64() { Some(0) => "never", Some(1) => "always", Some(2) => "automatic", _ => "" }.into(), current_hz: hz(cur), saver_hz: saver_rate(&rates), name, rates,
         });
     }
-    out
+    (out, all)
 }
 
 fn output(cmd: &str, args: &[&str]) -> Option<String> {
@@ -207,10 +254,23 @@ fn output(cmd: &str, args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-fn screens() -> Vec<Screen> {
+/// Whether something keeps the screen on, which players and browsers do during a video. KDE's own service answers.
+pub fn screen_kept_on() -> bool {
+    if std::env::var_os("POWERTIDE_ROOT").is_some() {
+        return false;
+    }
+    const NAME: &str = "org.kde.Solid.PowerManagement.PolicyAgent";
+    // 4 stands for "leave the screen as it is".
+    output("busctl", &["--user", "--timeout=2", "call", NAME, "/org/kde/Solid/PowerManagement/PolicyAgent", NAME, "HasInhibition", "u", "4"])
+        .is_some_and(|t| t.trim() == "b true")
+}
+
+fn screens() -> Vec<Screen> { screens_and_modes().0 }
+
+pub fn screens_and_modes() -> (Vec<Screen>, Vec<Mode>) {
     let fake = root().join("kscreen.json");
     let json = if std::env::var_os("POWERTIDE_ROOT").is_some() { read(&fake) } else { output("kscreen-doctor", &["-j"]) };
-    json.map(|j| parse_screens(&j)).unwrap_or_default()
+    json.map(|j| parse_modes(&j)).unwrap_or_default()
 }
 
 const NAMES: [&str; 3] = ["power-saver", "balanced", "performance"];
@@ -222,19 +282,37 @@ pub fn parse_profiles(text: &str) -> Vec<String> {
 
 /// Asks the power profile service over D-Bus. Both power-profiles-daemon and tuned-ppd answer there,
 /// and the `powerprofilesctl` tool is not installed on every Kubuntu.
-fn profiles() -> Vec<String> {
+pub fn profiles() -> Vec<String> {
+    parse_profiles(&profile_property("Profiles", "powerprofiles.txt").unwrap_or_default())
+}
+
+/// The power profile that is active now, whoever chose it. None when profiles don't work here.
+pub fn profile_now() -> Option<String> {
+    parse_active(&profile_property("ActiveProfile", "activeprofile.txt")?)
+}
+
+/// Parses `busctl get-property ... ActiveProfile`: `s "balanced"`.
+pub fn parse_active(text: &str) -> Option<String> {
+    text.trim().strip_prefix("s \"")?.strip_suffix('"').filter(|p| !p.is_empty()).map(Into::into)
+}
+
+/// The names under which power-profiles-daemon and tuned-ppd answer, new and old.
+pub const PROFILE_SERVICES: [(&str, &str); 2] = [
+    ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"),
+    ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
+];
+
+/// Asks the power profile service for one property. Sample devices answer from a file instead.
+fn profile_property(what: &str, sample: &str) -> Option<String> {
     if std::env::var_os("POWERTIDE_ROOT").is_some() {
-        return parse_profiles(&read(&root().join("powerprofiles.txt")).unwrap_or_default());
+        return read(&root().join(sample));
     }
-    for (name, path) in [
-        ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"),
-        ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
-    ] {
-        if let Some(text) = output("busctl", &["--system", "get-property", name, path, name, "Profiles"]) {
-            return parse_profiles(&text);
+    for (name, path) in PROFILE_SERVICES {
+        if let Some(text) = output("busctl", &["--system", "get-property", name, path, name, what]) {
+            return Some(text);
         }
     }
-    vec![]
+    None
 }
 
 /// One thing the device can or can't do, in plain words.
@@ -257,6 +335,8 @@ pub struct Processor {
     pub preference: String,
     /// The energy preferences the processor accepts, such as "balance_power".
     pub preferences: Vec<String>,
+    /// The kernel's own policy, such as "powersave" or "schedutil".
+    pub governor: String,
 }
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]
@@ -270,6 +350,8 @@ pub struct Device {
     pub profiles: Vec<String>,
     /// Why there are no profiles: "missing", "stopped", "tlp" or "" when they work.
     pub profile_problem: String,
+    /// The auto-cpufreq service starts with this computer. It sets the processor itself and can override a profile.
+    pub auto_cpufreq: bool,
     pub screens: Vec<Screen>,
     pub brightness: bool,
     pub dimmable: Vec<Dimmable>,
@@ -313,6 +395,12 @@ fn profile_service() -> &'static str {
     }
 }
 
+/// Whether auto-cpufreq starts with the computer. Its unit has another name when it comes as a snap.
+fn auto_cpufreq() -> bool {
+    entries(&root().join("etc/systemd/system/multi-user.target.wants")).iter()
+        .any(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.contains("auto-cpufreq")))
+}
+
 fn processor() -> Processor {
     let r = root();
     let cpu = r.join("sys/devices/system/cpu");
@@ -322,6 +410,7 @@ fn processor() -> Processor {
             let line = t.lines().find(|l| l.starts_with("model name"))?.split_once(':')?.1.trim().to_string();
             Some(line.replace("(R)", "").replace("(TM)", "").split(" @").next()?.trim().to_string())
         }).unwrap_or_default(),
+        governor: read(&first.join("scaling_governor")).unwrap_or_default(),
         driver: read(&first.join("scaling_driver")).unwrap_or_default(),
         boost: number(&cpu.join("cpufreq"), "boost").map(|v| v > 0.0).or_else(|| number(&cpu.join("intel_pstate"), "no_turbo").map(|v| v == 0.0)),
         preference: read(&first.join("energy_performance_preference")).unwrap_or_default(),
@@ -386,6 +475,7 @@ pub fn assess() -> Device {
         screens: screens(),
         brightness: backlight().is_some() || !dimmable.is_empty(),
         brightness_now: brightness_now(),
+        auto_cpufreq: auto_cpufreq(),
         dimmable,
         batteries: batteries.len(),
         charge_limit: limit.is_some(),
@@ -401,6 +491,29 @@ pub fn assess() -> Device {
     };
     dev.findings = findings(&dev);
     dev
+}
+
+/// Who picks the processor's speed, in plain words. None when the system doesn't say.
+fn speed_decider(d: &Device) -> Option<String> {
+    let p = &d.processor;
+    if p.governor.is_empty() {
+        return None;
+    }
+    // With these drivers and a preference to follow, the processor chooses by itself.
+    let own = ["intel_pstate", "amd-pstate-epp"].contains(&p.driver.as_str()) && !p.preference.is_empty();
+    let mut t: String = match (own, p.governor.as_str()) {
+        (true, "performance") => "The processor itself, but it is held on full speed, so power profiles can't change that.".into(),
+        (true, _) if d.profiles.is_empty() => "The processor itself, many times a second.".into(),
+        (true, _) => "The processor itself, many times a second. The power profile tells it whether to save power or be fast.".into(),
+        (_, "performance") => "Linux, which always asks for the highest speed now.".into(),
+        (_, "powersave") => "Linux, which always asks for the lowest speed now.".into(),
+        (_, "userspace") => "A program on this computer sets a fixed speed.".into(),
+        _ => "Linux, by how busy the processor is.".into(),
+    };
+    if d.auto_cpufreq {
+        t += " auto-cpufreq also changes this and can override your choice.";
+    }
+    Some(t)
 }
 
 /// Every finding is shown, also when the answer is no, because the reason is what a person needs then.
@@ -461,6 +574,9 @@ fn findings(d: &Device) -> Vec<Finding> {
         _ => {}
     }
     add("cpu", "Processor", "info", text);
+    if let Some(who) = speed_decider(d) {
+        add("speedometer", "Who decides the processor speed", "info", who);
+    }
     let firmware = read(&root().join("sys/firmware/acpi/platform_profile_choices")).unwrap_or_default();
     if !firmware.is_empty() {
         let modes: Vec<String> = firmware.split_whitespace().map(|m| m.replace('-', " ")).collect();

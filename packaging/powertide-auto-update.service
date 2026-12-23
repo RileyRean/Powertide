@@ -1,0 +1,8 @@
+[Unit]
+Description=Update Powertide when it is time to
+Documentation=file:/usr/share/doc/powertide/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/powertide/update auto
+TimeoutStartSec=35min

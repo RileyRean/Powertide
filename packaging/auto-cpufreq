@@ -1,0 +1,29 @@
+#!/bin/sh
+# Turns the auto-cpufreq service off or back on. Powertide's settings page starts this through the system's password window.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+export PATH
+note=/var/lib/powertide/auto-cpufreq-off
+
+is_snap() { [ -e /etc/systemd/system/snap.auto-cpufreq.service.service ]; }
+
+case "${1:-}" in
+off)
+    if is_snap; then snap stop --disable auto-cpufreq; else systemctl disable --now auto-cpufreq.service; fi
+    mkdir -p /var/lib/powertide
+    : > "$note"
+    # It leaves speed boosts off and the processor on its last policy. These are the values a restart would give.
+    if [ -w /sys/devices/system/cpu/intel_pstate/no_turbo ]; then echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo || true
+    elif [ -w /sys/devices/system/cpu/cpufreq/boost ]; then echo 1 > /sys/devices/system/cpu/cpufreq/boost || true; fi
+    # The profile service sets the policy it needs only when it starts.
+    systemctl try-restart power-profiles-daemon.service || true
+    ;;
+on)
+    if is_snap; then snap start --enable auto-cpufreq; else systemctl enable --now auto-cpufreq.service; fi
+    rm -f "$note"
+    ;;
+*)
+    echo "usage: auto-cpufreq off|on" >&2
+    exit 2
+    ;;
+esac

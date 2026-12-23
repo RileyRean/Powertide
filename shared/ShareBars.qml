@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 ColumnLayout {
     id: bars
     property var shares: []
+    readonly property Look look: Look {}
     spacing: Kirigami.Units.smallSpacing
 
     Repeater {
@@ -23,6 +24,7 @@ ColumnLayout {
             }
             QQC2.Label {
                 text: row.modelData.name
+                color: bars.look.text
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
@@ -33,11 +35,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.horizontalStretchFactor: 2
                 implicitHeight: 8
-                Rectangle { anchors.fill: parent; radius: 4; color: Qt.alpha(Kirigami.Theme.textColor, 0.09) }
-                Rectangle { width: Math.max(8, parent.width * row.modelData.percent / 100); height: parent.height; radius: 4; color: Kirigami.Theme.highlightColor }
+                Rectangle { anchors.fill: parent; radius: 4; color: bars.look.edge }
+                Rectangle { width: Math.max(8, parent.width * row.modelData.percent / 100); height: parent.height; radius: 4; color: bars.look.accent }
             }
             QQC2.Label {
                 text: row.modelData.percent < 1 ? "<1%" : Math.round(row.modelData.percent) + "%"
+                color: bars.look.text
                 horizontalAlignment: Text.AlignRight
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 2
             }

@@ -1,0 +1,84 @@
+#!/bin/sh
+# Installs a newer Powertide from its signed source, or turns automatic updates on or off. Started through the system's
+# password window. The work itself runs as powertide-update.service, so closing System Settings can't interrupt it.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C DEBIAN_FRONTEND=noninteractive
+# Why the last install did not work. The Updates page shows it, also after an automatic one.
+result=/var/lib/powertide/update-problem
+service=powertide-update.service
+# Who turned automatic updates on, and when the source last answered.
+owner=/var/lib/powertide/auto-update
+looked=/var/lib/powertide/update-looked
+
+fail() { mkdir -p "${result%/*}"; echo "$1" > "$result"; echo "$1" >&2; exit 1; }
+
+case "${1:-}" in
+install)
+    rm -f "$result"
+    systemctl start "$service" 2>/dev/null && exit 0
+    if [ -s "$result" ]; then cat "$result" >&2; else echo "The update could not be installed." >&2; fi
+    exit 1
+    ;;
+run)
+    rm -f "$result"
+    work=$(mktemp -d /var/cache/powertide-update.XXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    chmod 755 "$work"
+    mkdir -p "$work/lists/partial" "$work/cache/archives/partial" "$work/get"
+    # Only Powertide's own source and nothing remembered from before. apt checks the signature and the checksum.
+    own() {
+        cmd=$1; shift
+        "$cmd" -o Dir::Etc::SourceList=/usr/share/powertide/powertide.sources -o Dir::Etc::SourceParts=/dev/null \
+            -o Dir::State::Lists="$work/lists" -o Dir::Cache="$work/cache" -o APT::Update::Error-Mode=any \
+            -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 "$@"
+    }
+    own apt-get -q update || fail "The update source could not be reached, or its signature is not right. Nothing was changed."
+    mkdir -p "${looked%/*}"; touch "$looked"
+    have=$(dpkg-query -W -f '${Version}' powertide)
+    new=$(own apt-cache policy powertide | sed -n 's/^  Candidate: //p')
+    # A setup that stopped halfway is finished first.
+    [ "$(dpkg-query -W -f '${db:Status-Status}' powertide)" = installed ] || dpkg --configure powertide \
+        || fail "Powertide $have is only half installed. This can repair it: sudo apt --fix-broken install"
+    dpkg --compare-versions "$new" gt "$have" || { echo "Powertide $have is the newest version."; exit 0; }
+    [ "$(dpkg-query -W -f '${db:Status-Want}' powertide)" != hold ] \
+        || fail "Powertide is on hold on this computer, so it is not updated. This allows updates again: sudo apt-mark unhold powertide"
+    cd "$work/get"
+    own apt-get -q download "powertide=$new" || fail "The download failed or did not match its checksum. Nothing was changed."
+    set -- ./*.deb
+    [ "$#" = 1 ] && [ "$(dpkg-deb -f "$1" Package)" = powertide ] && [ "$(dpkg-deb -f "$1" Version)" = "$new" ] \
+        || fail "The download is not Powertide $new. Nothing was changed."
+    # A trial run first. This updater changes Powertide and nothing else; other packages are left to the system's updates.
+    others="Powertide $new needs other updates first, such as a newer Plasma. Install your system updates, then try again."
+    plan=$(apt-get -s --no-install-recommends install "$1") || fail "$others"
+    if echo "$plan" | grep -E '^(Inst|Remv|Conf) ' | grep -qvE '^(Inst|Conf) powertide '; then fail "$others"; fi
+    # Waits up to two minutes when something else is being installed.
+    apt-get -q -y --no-remove --no-install-recommends -o DPkg::Lock::Timeout=120 install "$1" \
+        || fail "Powertide $new could not be installed. The system log has the details: journalctl -u $service"
+    ;;
+auto)
+    # Every hour from the timer. How often to look is the person's own setting, so it is read as that person, never as root.
+    user=$(getent passwd "$(cat "$owner")" | cut -d: -f1)
+    [ -n "$user" ] || exit 0
+    every=$(runuser -u "$user" -- env HOME="$(getent passwd "$user" | cut -d: -f6)" timeout 20 /usr/bin/powertide update-interval) || exit 0
+    case "$every" in ''|0|*[!0-9]*) exit 0 ;; esac
+    # Five minutes of slack, because a look takes a moment and the timer isn't exact.
+    ago=$(($(date +%s) - $(stat -c %Y "$looked" 2>/dev/null || echo 0)))
+    if [ "$ago" -ge 0 ] && [ "$((ago + 300))" -lt "$every" ]; then exit 0; fi
+    systemctl start "$service"
+    ;;
+auto-on)
+    uid=${PKEXEC_UID:-${SUDO_UID:-}}
+    [ -n "$uid" ] || { echo "Turn this on from Powertide's Updates page." >&2; exit 1; }
+    mkdir -p "${owner%/*}"; echo "$uid" > "$owner"
+    systemctl enable --now powertide-update.timer
+    ;;
+auto-off)
+    systemctl disable --now powertide-update.timer
+    rm -f "$owner"
+    ;;
+*)
+    echo "usage: update install|auto-on|auto-off" >&2
+    exit 2
+    ;;
+esac

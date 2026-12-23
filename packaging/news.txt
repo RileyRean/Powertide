@@ -1,0 +1,3 @@
+Full control: your rules can change the power profile, the screen's Hz and the brightness
+Dynamic Hz: the screen refreshes less on battery and more for video and games
+The look of RogControl's new window, with the mode as a big coloured card

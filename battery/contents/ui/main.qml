@@ -303,6 +303,12 @@ PlasmoidItem {
     }
 
     Plasmoid.contextualActions: [
+        // Powertide: shown in the popup's menu and when right-clicking the icon.
+        PlasmaCore.Action {
+            text: "Powertide Settings…"
+            icon.name: "powertide"
+            onTriggered: checked => KCMUtils.KCMLauncher.openSystemSettings("kcm_powertide")
+        },
         PlasmaCore.Action {
             text: i18nd("plasma_applet_org.kde.plasma.battery", "&Show Energy Information…")
             icon.name: "documentinfo"

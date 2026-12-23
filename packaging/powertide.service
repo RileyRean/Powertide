@@ -1,0 +1,21 @@
+[Unit]
+Description=Powertide full control
+Documentation=file:/usr/share/doc/powertide/README.md
+PartOf=graphical-session.target
+After=graphical-session.target plasma-powerdevil.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/powertide serve
+# After a crash the earlier settings come back. A normal stop, such as logging out, keeps the note for the next login.
+ExecStopPost=/usr/bin/powertide control ended
+Restart=on-failure
+RestartSec=3
+# 75: an update replaced the program, so the new one takes over.
+SuccessExitStatus=75
+RestartForceExitStatus=75
+Slice=background.slice
+
+[Install]
+WantedBy=graphical-session.target
