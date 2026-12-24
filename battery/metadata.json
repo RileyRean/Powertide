@@ -108,7 +108,7 @@
     "Name": "Power and Battery with Powertide",
     "Website": "https://github.com/RileyRean/Powertide",
     "Id": "org.powertide.battery",
-    "Version": "0.8.0"
+    "Version": "0.8.1"
   },
   "Keywords": "Power Management;Battery;System;Energy;",
   "X-Plasma-API-Minimum-Version": "6.0",

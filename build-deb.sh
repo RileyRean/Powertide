@@ -33,7 +33,7 @@ mkdir -p pkg/DEBIAN
 install -m755 packaging/postinst packaging/prerm packaging/postrm pkg/DEBIAN/
 cat > pkg/DEBIAN/control <<CTL
 Package: powertide
-Version: 0.8.0
+Version: 0.8.1
 Architecture: amd64
 Maintainer: RileyRean <116844959+RileyRean@users.noreply.github.com>
 Homepage: https://github.com/RileyRean/Powertide
@@ -50,4 +50,4 @@ Description: Power rules for Kubuntu, inside Power and Battery
  Shows in the battery popup and System Settings what its rules would do.
  Changes settings only after you turn full control on.
 CTL
-dpkg-deb --root-owner-group -Zxz --build pkg powertide_0.8.0_amd64.deb
+dpkg-deb --root-owner-group -Zxz --build pkg powertide_0.8.1_amd64.deb

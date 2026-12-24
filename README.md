@@ -39,8 +39,6 @@ it only changes the screen with full control on. A switch can blink the screen, 
 a minute after it ends. "Video" means that a program asks KDE to keep the screen on, which calls and presentations do too.
 
 ## Updates
-0.8.0 comes without its update source, so its Updates page only says so. The version after it adds this:
-
 The Updates page looks for a new version (every few hours, days, weeks or months, or only when you ask), shows what is new and installs it after you agree and
 type your password. Installing by itself, as often as you chose, is a separate switch and off at first.
 
@@ -55,7 +53,7 @@ Set `Enabled: no` in `/etc/apt/sources.list.d/powertide.sources` to leave it out
 
 Build the package with `./build-deb.sh` first (the needed packages are listed at its top), then:
 
-    sudo apt install ./powertide_0.8.0_amd64.deb
+    sudo apt install ./powertide_0.8.1_amd64.deb
 
 Log out and in. Right-click the system tray > Configure System Tray > Entries. Set "Power and Battery" to
 "Never show (disabled)" and "Power and Battery with Powertide" to "Always show".
