@@ -1,0 +1,20 @@
+Package: powertide
+Version: 0.8.1
+Architecture: amd64
+Maintainer: RileyRean <116844959+RileyRean@users.noreply.github.com>
+Homepage: https://github.com/RileyRean/Powertide
+Depends: libc6, libstdc++6, libqt6core6t64, libkf6coreaddons6, libkf6kcmutilscore6, libkf6kcmutilsquick6, qml6-module-org-kde-kirigami, qml6-module-org-kde-kcmutils, qml6-module-org-kde-plasma-plasma5support, powerdevil (>= 4:6.6), powerdevil (<< 4:6.7~), apt (>= 3.1), libkscreen-bin, pkexec
+Recommends: systemsettings
+Suggests: power-profiles-daemon | tuned-ppd
+Provides: kpower
+Conflicts: kpower
+Replaces: kpower
+News: Powertide finds and installs its own updates, as often as you choose | Full control: your rules can change the power profile, the screen's Hz and the brightness | Dynamic Hz: the screen refreshes less on battery and more for video and games | The look of RogControl's new window, with the mode as a big coloured card
+Section: utils
+Priority: optional
+Description: Power rules for Kubuntu, inside Power and Battery
+ Shows in the battery popup and System Settings what its rules would do.
+ Changes settings only after you turn full control on.
+Filename: pool/powertide_0.8.1_amd64.deb
+Size: 501292
+SHA256: e87f591682d017e39bb29431ca7ebdebdb77ddb668c00d865dd26c518cec5f20

@@ -1,0 +1,11 @@
+Origin: Powertide
+Label: Powertide
+Suite: stable
+Codename: stable
+Date: Thu, 24 Dec 2026 15:58:20 GMT
+Architectures: amd64
+Components: main
+Acquire-By-Hash: yes
+SHA256:
+ 18c70d32cad71a98eb83b16280fcd9f9f140d0049c6367174c705e131cfb17f1 1263 main/binary-amd64/Packages
+ 027b089bc43827ecf17a3856ca8dfd1e1af36cbff610550b729b2d413f951347 750 main/binary-amd64/Packages.gz
